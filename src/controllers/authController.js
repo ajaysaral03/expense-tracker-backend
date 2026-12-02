@@ -2,6 +2,7 @@ const bcrypt = require('bcryptjs');
 const { randomInt } = require('node:crypto');
 const jwt = require('jsonwebtoken');
 const db = require('../config/database');
+const sendOtpSms = require('../services/otpDeliveryService');
 const { HttpError } = require('../utils/errors');
 const { isValidMobile, normalizeMobile } = require('../utils/validation');
 
@@ -13,10 +14,6 @@ async function sendOtp(req, res, next) {
     const mobile = normalizeMobile(req.body?.mobile);
     if (!isValidMobile(mobile)) {
       throw new HttpError(400, 'Enter a valid 10-digit Indian mobile number.');
-    }
-
-    if (process.env.NODE_ENV === 'production') {
-      throw new HttpError(501, 'SMS delivery is not configured for production.');
     }
 
     const [existing] = await db.execute(
@@ -42,6 +39,11 @@ async function sendOtp(req, res, next) {
          last_sent_at = NOW()`,
       [mobile, codeHash, expiresAt],
     );
+
+    if (process.env.NODE_ENV === 'production') {
+      await sendOtpSms(mobile, otp);
+      return res.json({ success: true, message: 'Verification code sent.' });
+    }
 
     return res.json({
       success: true,

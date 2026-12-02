@@ -9,9 +9,16 @@ Node.js/Express backend for the React Native expense tracker. It uses a separate
 3. From this folder, run `npm install`, then `npm run db:init` to create the database and tables.
 4. Run `npm run dev`. The API listens on port `5001` (kept separate from the AI-DevFactory backend); use `http://localhost:5001` for local development.
 
-The login flow is phone OTP to match the app. In development, the API response includes the OTP so it can be tested without an SMS provider. Production OTP delivery is not enabled; configure an SMS provider before using production mode.
+The login flow is phone OTP to match the app. In development, the API response includes the OTP so it can be tested without an SMS provider. Production sends OTPs through MSG91's Flow API; configure `MSG91_AUTH_KEY` and `MSG91_FLOW_TEMPLATE_ID` before starting the backend in production. The approved MSG91 flow template must contain a `VAR1` placeholder for the OTP.
 
 To open the web admin dashboard, set `ADMIN_MOBILE` in `.env` to the 10-digit mobile number you will use for OTP login, then restart the backend. Admin endpoints require a valid OTP token for that configured number. The dashboard can create, edit and delete users, transactions, finance records and notification preferences. Deleting a user also deletes that user's related app data; the configured admin account cannot be deleted.
+
+## Production setup
+
+- For Aiven MySQL, set `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, and `DB_NAME` from the service connection details. Set `DB_SSL=true` and provide Aiven's CA certificate in `DB_SSL_CA` so the connection is encrypted and certificate-verified.
+- Import the private MySQL dump into the selected Aiven database with the MySQL CLI. Keep the dump out of GitHub; it contains user and financial records.
+- On Render, set `NODE_ENV=production`, a random `JWT_SECRET` with at least 32 characters, `ADMIN_MOBILE`, `CORS_ORIGINS` to the exact admin site origin, and the MSG91 variables above. Add credentials only through Render's environment settings, never to the repository.
+- Set the admin static site's `VITE_API_BASE_URL` to the backend's HTTPS `onrender.com` URL and redeploy the static site.
 
 ## Lifetime access payments
 

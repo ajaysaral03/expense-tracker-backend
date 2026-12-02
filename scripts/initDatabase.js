@@ -3,6 +3,7 @@ require('dotenv').config();
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const mysql = require('mysql2/promise');
+const getDatabaseSslOptions = require('../src/config/databaseSsl');
 
 const databaseName = process.env.DB_NAME || 'expense_tracker';
 
@@ -17,6 +18,7 @@ async function initializeDatabase() {
     user: process.env.DB_USER || 'root',
     password: process.env.DB_PASSWORD || '',
     charset: 'utf8mb4',
+    ssl: getDatabaseSslOptions(),
   });
 
   try {
