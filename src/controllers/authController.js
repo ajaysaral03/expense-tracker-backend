@@ -1,5 +1,5 @@
 const bcrypt = require('bcryptjs');
-const { randomInt } = require('node:crypto');
+const { randomInt, timingSafeEqual } = require('node:crypto');
 const jwt = require('jsonwebtoken');
 const db = require('../config/database');
 const sendOtpSms = require('../services/otpDeliveryService');
@@ -147,6 +147,54 @@ async function verifyOtp(req, res, next) {
   }
 }
 
+async function loginAdmin(req, res, next) {
+  try {
+    const configuredMobile = normalizeMobile(process.env.ADMIN_MOBILE);
+    const configuredPassword = process.env.ADMIN_PASSWORD || '';
+    if (!isValidMobile(configuredMobile) || configuredPassword.length < 16 || configuredPassword.length > 128) {
+      throw new HttpError(503, 'Admin password login is not configured.');
+    }
+
+    const mobile = normalizeMobile(req.body?.mobile);
+    const password = req.body?.password;
+    if (!isValidMobile(mobile) || typeof password !== 'string' || password.length === 0 || password.length > 128) {
+      throw new HttpError(400, 'Enter the admin mobile number and password.');
+    }
+
+    const expectedPassword = Buffer.from(configuredPassword);
+    const providedPassword = Buffer.from(password);
+    const passwordMatches = expectedPassword.length === providedPassword.length
+      && timingSafeEqual(expectedPassword, providedPassword);
+    if (mobile !== configuredMobile || !passwordMatches) {
+      throw new HttpError(401, 'Invalid admin mobile number or password.');
+    }
+
+    const [insertResult] = await db.execute(
+      `INSERT INTO users (mobile, access_status) VALUES (?, 'pending')
+       ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id)`,
+      [mobile],
+    );
+    const userId = Number(insertResult.insertId);
+    const [users] = await db.execute(
+      'SELECT id, mobile, name, photo_uri, monthly_budget, access_status FROM users WHERE id = ?',
+      [userId],
+    );
+    if (!users.length) {
+      throw new HttpError(500, 'Admin account could not be loaded.');
+    }
+
+    const user = mapUser(users[0]);
+    const token = jwt.sign(
+      { userId: user.id, mobile: user.mobile },
+      process.env.JWT_SECRET,
+      { expiresIn: process.env.JWT_EXPIRES_IN || '30d' },
+    );
+    return res.json({ success: true, message: 'Admin login successful.', token, user });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 function mapUser(row) {
   return {
     id: Number(row.id),
@@ -158,4 +206,4 @@ function mapUser(row) {
   };
 }
 
-module.exports = { sendOtp, verifyOtp, mapUser };
+module.exports = { sendOtp, verifyOtp, loginAdmin, mapUser };

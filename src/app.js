@@ -13,6 +13,7 @@ const requireActiveAccess = require('./middleware/requireActiveAccess');
 const { HttpError } = require('./utils/errors');
 
 const app = express();
+app.set('trust proxy', 1);
 const allowedOrigins = (process.env.CORS_ORIGINS || '*')
   .split(',')
   .map((origin) => origin.trim())
